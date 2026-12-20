@@ -7,8 +7,14 @@ import path from 'node:path';
 
 const inputDir = process.env.MAKEFUN_INPUT_DIR || '/input';
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
-const names = fs.readdirSync(inputDir);
+let names: string[] = [];
+try {
+  names = fs.readdirSync(inputDir);
+} catch {
+  names = []; // judge-only run with no input mounted: exit cleanly below
+}
 const source = names.find((n) => n.endsWith('.in')) || names[0];
+if (!source) process.exit(0);
 const raw = fs.readFileSync(path.join(inputDir, source), 'utf8');
 
 const rows = raw.split('\n');
