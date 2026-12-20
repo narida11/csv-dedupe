@@ -1,29 +1,31 @@
-// Fastest CSV Dedupe Sprint in Node — make.fun entry.
-// Reads the single CSV file in /input, writes it to /output with the header
-// printed once unchanged and exact duplicate data rows removed, keeping the
-// first occurrence in original order. Rows are compared as whole lines; a
-// single trailing empty line in the input is ignored; every output line
-// ends with a newline.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+// CSV dedupe for the make.fun sprint (Node standard library only).
+// Contract: read the .in file from the input directory, write the .out
+// file with the header once, unchanged, and every exact duplicate data
+// row removed after its first occurrence, order preserved.
+import fs from 'node:fs';
+import path from 'node:path';
 
-const inDir = process.env.MAKEFUN_INPUT_DIR ?? '/input';
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const file = readdirSync(inDir).find((f) => f.endsWith('.in')) ?? readdirSync(inDir)[0];
-const text = readFileSync(join(inDir, file), 'utf8');
+const inputDir = process.env.MAKEFUN_INPUT_DIR || '/input';
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+const names = fs.readdirSync(inputDir);
+const source = names.find((n) => n.endsWith('.in')) || names[0];
+const raw = fs.readFileSync(path.join(inputDir, source), 'utf8');
 
-const lines = text.split('\n');
-if (lines.length && lines[lines.length - 1] === '') lines.pop();
+const rows = raw.split('\n');
+while (rows.length > 0 && rows[rows.length - 1] === '') rows.pop();
 
-const seen = new Set();
-const out = [];
-for (let i = 0; i < lines.length; i++) {
-  const line = lines[i].endsWith('\r') ? lines[i].slice(0, -1) : lines[i];
-  if (i === 0) { out.push(line); continue; } // header, once, unchanged
-  if (!seen.has(line)) { seen.add(line); out.push(line); }
-}
+const kept = [];
+const alreadySeen = new Set();
+rows.forEach((row, index) => {
+  const clean = row.endsWith('\r') ? row.slice(0, -1) : row;
+  if (index === 0) {
+    kept.push(clean); // header: always kept, never deduped against
+  } else if (!alreadySeen.has(clean)) {
+    alreadySeen.add(clean);
+    kept.push(clean);
+  }
+});
 
-// One Set lookup per row, one join at the end: no per-row string building
-// beyond the split the input already paid for.
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, file.replace(/\.in$/, '.out')), out.join('\n') + '\n');
+fs.mkdirSync(outputDir, { recursive: true });
+const target = source.replace(/\.in$/, '.out');
+fs.writeFileSync(path.join(outputDir, target), kept.join('\n') + '\n');
